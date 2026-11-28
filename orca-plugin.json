@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 2,
+  "id": "clickup",
+  "name": "ClickUp",
+  "version": "0.1.0",
+  "description": "Tarefas do ClickUp, worktrees e sessões de agentes na sidebar do Orca.",
+  "license": "Apache-2.0",
+  "engines": { "orca": ">=1.4.280" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker/worker.ts",
+  "contributes": {
+    "panels": [
+      { "id": "clickup", "title": "ClickUp", "icon": "check", "ui": "components", "entry": "src/panel/panel.tsx" }
+    ]
+  },
+  "capabilities": [
+    { "kind": "secrets:own" },
+    { "kind": "storage:own" },
+    { "kind": "workspace:read" },
+    { "kind": "workspace:create" },
+    { "kind": "workspace:write" },
+    { "kind": "agent:read" },
+    { "kind": "agent:launch" },
+    { "kind": "terminal:send" }
+  ]
+}
