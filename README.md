@@ -4,12 +4,29 @@ Tarefas do ClickUp na sidebar direita do Orca Desktop. A aba permite consultar l
 
 ## Instalação
 
-1. Use o Orca Desktop **1.4.280 ou superior**, com acesso ao cofre do sistema operacional. No Linux, inicie e desbloqueie um serviço de credenciais compatível com o Orca antes de abrir o aplicativo.
-2. Baixe ou clone o projeto. A pasta do plugin é a que contém `orca-plugin.json`. O Orca carrega os arquivos TypeScript diretamente. [Repositório no GitHub](https://github.com/gabrielalmir/orca-clickup)
-3. Em **Settings → Plugins → Development folders…**, adicione essa pasta. Revise as permissões de cofre, armazenamento do plugin, workspaces, agentes e terminal e habilite **ClickUp**. O perfil `trusted-worker` executa código Node no host do Orca com as permissões da sua conta.
-4. Abra um workspace no Orca e selecione **ClickUp** na sidebar direita. No ClickUp, gere um token pessoal em **Settings → Apps → API Token**. Preencha **Nome do perfil**, cole o token e selecione **Adicionar perfil**.
+Use o Orca Desktop **1.4.280 ou superior**, com acesso ao cofre do sistema operacional. No Linux, inicie e desbloqueie um serviço de credenciais compatível antes de abrir o aplicativo.
 
-Pelo terminal, `orca plugin dev load .` abre o fluxo de aprovação da pasta local. Depois da aprovação, use `orca plugin open local.clickup --panel clickup`. No Linux, substitua `orca` por `orca-ide`. Para remover a pasta do Orca, use **Development folders…** ou `orca plugin dev unload .`.
+### Direto pelo GitHub
+
+Com o Orca Desktop aberto, execute na máquina que roda o aplicativo. No Linux, substitua `orca` por `orca-ide`. Se o Orca Desktop roda no Windows e o workspace está no WSL, execute no terminal do Windows.
+
+```sh
+orca plugin install gabrielalmir/orca-clickup@v0.1.0
+```
+
+Revise a origem e as permissões exibidas pelo Orca. Se a CLI retornar `approval_required`, execute o comando de aprovação que ela indicar. O perfil `trusted-worker` executa código Node no host do Orca com as permissões da sua conta.
+
+Em um workspace aberto, selecione **ClickUp** na sidebar direita ou execute `orca plugin open gabrielalmir.clickup --panel clickup`. [Release v0.1.0 no GitHub](https://github.com/gabrielalmir/orca-clickup/releases/tag/v0.1.0)
+
+### Pela pasta local
+
+Baixe ou clone o projeto. Em **Settings → Plugins → Development folders…**, adicione a pasta que contém `orca-plugin.json`, revise as permissões e habilite **ClickUp**. O Orca carrega os arquivos TypeScript diretamente.
+
+Pelo terminal, `orca plugin dev load .` abre a revisão para a pasta local. Depois da aprovação, use `orca plugin open local.clickup --panel clickup`. Para remover a pasta, use **Development folders…** ou `orca plugin dev unload .`.
+
+### Conectar ao ClickUp
+
+Gere um token pessoal no ClickUp em **Settings → Apps → API Token**. No painel do Orca, preencha **Nome do perfil**, cole o token e selecione **Adicionar perfil**.
 
 [Instalação de plugins do Orca](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-authoring.md) · [Token pessoal do ClickUp](https://developer.clickup.com/docs/authentication)
 
