@@ -4,6 +4,7 @@
   "name": "ClickUp",
   "version": "0.1.0",
   "description": "Tarefas do ClickUp, worktrees e sessões de agentes na sidebar do Orca.",
+  "repository": "https://github.com/gabrielalmir/orca-clickup",
   "license": "Apache-2.0",
   "engines": { "orca": ">=1.4.280" },
   "execution": "trusted-worker",
