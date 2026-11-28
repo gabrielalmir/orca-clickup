@@ -6,7 +6,7 @@ export class ClickUpError extends Error {
 
 export function apiError(httpStatus: number, headers: Headers): ClickUpError {
   switch (httpStatus) {
-    case 401: return new ClickUpError(401, 'Token inválido ou revogado. Reconecte o ClickUp.')
+    case 401: return new ClickUpError(401, 'Token inválido ou revogado. Confira o token pessoal do perfil.')
     case 403: return new ClickUpError(403, 'O ClickUp negou acesso a este recurso.')
     case 404: return new ClickUpError(404, 'O recurso não está disponível no ClickUp.')
     case 429: {

@@ -2,7 +2,7 @@ import { atom, plugin, read, set } from 'orca'
 import type { Comment, Cursor, TaskDetail, TaskRef } from '../../shared/protocol'
 import { mergeById } from '../task-list'
 import { closeActions } from './actions'
-import { browser, updateTaskStatus } from './navigation'
+import { activeProfile, browser, updateTaskStatus } from './navigation'
 import { cancel, lanes, run } from './requests'
 
 export const trail = atom<TaskRef[]>([])
@@ -43,7 +43,8 @@ export function backToTask() {
 
 export function loadDetail() {
   const ref = read(trail).at(-1)
-  if (!ref) return
+  const profileId = read(activeProfile)
+  if (!profileId || !ref) return
   resetDetailRequests()
   set(detail, null)
   set(detailNotice, '')
@@ -51,7 +52,7 @@ export function loadDetail() {
   set(commentsCursor, null)
   set(commentsLoaded, false)
   set(commentLimit, 25)
-  run('detail', signal => plugin.request('clickup.detail', ref, { signal }), task => {
+  run('detail', signal => plugin.request('clickup.detail', { ...ref, profileId }, { signal }), task => {
     set(detail, task)
     set(statusDraft, task.status?.name ?? '')
   })
@@ -59,8 +60,9 @@ export function loadDetail() {
 
 export function loadComments() {
   const ref = read(trail).at(-1)
-  if (!ref || read(lanes).comments?.busy) return
-  run('comments', signal => plugin.request('clickup.comments', { ...ref, cursor: read(commentsCursor) }, { signal }), result => {
+  const profileId = read(activeProfile)
+  if (!profileId || !ref || read(lanes).comments?.busy) return
+  run('comments', signal => plugin.request('clickup.comments', { ...ref, profileId, cursor: read(commentsCursor) }, { signal }), result => {
     const existing = read(comments)
     const merged = mergeById(existing, result.comments)
     set(comments, merged)
@@ -72,10 +74,11 @@ export function loadComments() {
 
 export function saveStatus() {
   const ref = read(trail).at(-1)
+  const profileId = read(activeProfile)
   const status = read(statusDraft)
   const task = read(detail)
-  if (!ref || !status || !task || read(lanes).status?.busy) return
-  run('status', signal => plugin.request('clickup.status', { ...ref, status }, { signal }), saved => {
+  if (!profileId || !ref || !status || !task || read(lanes).status?.busy) return
+  run('status', signal => plugin.request('clickup.status', { ...ref, profileId, status }, { signal }), saved => {
     set(detail, { ...task, status: saved })
     updateTaskStatus(ref.taskId, saved)
     set(detailNotice, 'Status atualizado.')

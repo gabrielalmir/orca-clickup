@@ -2,35 +2,89 @@ import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from '../src/worker/worker'
 import { project } from './fixtures'
 
-test('cofre indisponível bloqueia autenticação e token inválido não substitui a credencial', async () => {
-  const unavailable = mockHost({ results: { 'secrets.protection': { status: 'unavailable' } } })
-  const first = await mountWorker(worker, { host: unavailable })
+test('cofre indisponível impede cadastro de perfis', async () => {
+  const host = mockHost({ results: { 'secrets.protection': { status: 'unavailable' } } })
+  const mounted = await mountWorker(worker, { host })
   try {
-    assert.deepEqual(await first.request('account.get'), { secure: false, configured: false })
-    await assert.rejects(() => first.request('account.connect', { token: 'pk_fixture' }), /cofre/)
-    assert.deepEqual(unavailable.data().secrets, {})
+    assert.deepEqual(await mounted.request('account.get'), { secure: false, profiles: [], activeId: null })
+    await assert.rejects(() => mounted.request('account.add', { name: 'Equipe', token: 'pk_fixture' }), /cofre/)
+    assert.deepEqual(host.data().secrets, {})
+    assert.deepEqual(host.data().storage, {})
   } finally {
-    await first.deactivate()
+    await mounted.deactivate()
   }
+})
+
+test('migra o token legado, isola perfis e restaura a última seleção', async () => {
   const originalFetch = globalThis.fetch
-  globalThis.fetch = async () => Response.json({ err: 'pk_fixture' }, { status: 401 })
-  const secure = mockHost({
+  const tokens: (string | null)[] = []
+  let revoked = false
+  globalThis.fetch = async (input, init) => {
+    const token = new Headers(init?.headers).get('Authorization')
+    tokens.push(token)
+    if (token === 'pk_bad' || (token === 'pk_previous' && revoked)) {
+      return Response.json({ err: token }, { status: 401 })
+    }
+    return Response.json(String(input).endsWith('/user')
+      ? { user: { id: 7 } }
+      : { teams: [{ id: token === 'pk_previous' ? 42 : 43, name: 'Equipe' }] })
+  }
+  const host = mockHost({
     results: { 'secrets.protection': { status: 'os-keyring' } },
     secrets: { 'clickup.personal-token': 'pk_previous' }
   })
-  const second = await mountWorker(worker, { host: secure })
+  const mounted = await mountWorker(worker, { host })
   try {
-    await assert.rejects(() => second.request('account.connect', { token: 'pk_fixture' }), /Token inválido/)
-    assert.deepEqual(secure.data().secrets, { 'clickup.personal-token': 'pk_previous' })
-    globalThis.fetch = async input => Response.json(String(input).endsWith('/user')
-      ? { user: { id: 7 } } : { teams: [{ id: 42, name: 'Equipe' }] })
-    assert.deepEqual(await second.request('account.connect', { token: 'pk_new' }), [{ id: '42', name: 'Equipe' }])
-    assert.deepEqual(secure.data().secrets, { 'clickup.personal-token': 'pk_new' })
-    await second.request('account.disconnect')
-    assert.deepEqual(secure.data().secrets, {})
+    const legacy = await mounted.request('account.get')
+    assert.deepEqual(legacy, { secure: true, profiles: [{ id: 'legacy', name: 'ClickUp' }], activeId: 'legacy' })
+    assert.deepEqual(await mounted.request('account.get'), legacy)
+    assert.deepEqual(host.data().secrets, { 'clickup.personal-token': 'pk_previous' })
+
+    const added = await mounted.request('account.add', { name: '  Outra equipe  ', token: 'pk_second' })
+    const second = added.account.profiles[1]!
+    assert.equal(second.name, 'Outra equipe')
+    assert.equal(added.account.activeId, second.id)
+    assert.equal(added.teams[0]?.id, '43')
+    assert.deepEqual(tokens, ['pk_second', 'pk_second'])
+    assert.equal((await mounted.request('clickup.teams', { profileId: 'legacy' }))[0]?.id, '42')
+    assert.equal((await mounted.request('clickup.teams', { profileId: second.id }))[0]?.id, '43')
+    assert.deepEqual(tokens.slice(-2), ['pk_previous', 'pk_second'])
+
+    await assert.rejects(() => mounted.request('account.replace', { profileId: 'legacy', token: 'pk_bad' }), /Token inválido/)
+    assert.equal(host.data().secrets['clickup.personal-token'], 'pk_previous')
+    await assert.rejects(() => mounted.request('account.add', { name: 'Inválido', token: 'pk_bad' }), /Token inválido/)
+    assert.equal((await mounted.request('account.get')).profiles.length, 2)
+    revoked = true
+    await assert.rejects(() => mounted.request('clickup.teams', { profileId: 'legacy' }), /revogado/)
+    assert.equal((await mounted.request('clickup.teams', { profileId: second.id }))[0]?.id, '43')
+
+    await mounted.request('account.replace', { profileId: 'legacy', token: 'pk_new' })
+    await mounted.request('account.rename', { profileId: 'legacy', name: 'Principal' })
+    await mounted.request('account.select', { profileId: 'legacy' })
+    const stored = { profiles: [{ id: 'legacy', name: 'Principal' }, second], activeId: 'legacy' }
+    assert.deepEqual(host.data().storage, { 'clickup.profiles': stored })
+    assert.deepEqual(host.data().secrets, {
+      'clickup.personal-token': 'pk_new', ['clickup.personal-token.' + second.id]: 'pk_second'
+    })
+
+    const restarted = await mountWorker(worker, { host })
+    try {
+      assert.deepEqual(await restarted.request('account.get'), { ...stored, secure: true })
+      assert.equal((await restarted.request('clickup.teams', { profileId: 'legacy' }))[0]?.id, '43')
+      assert.equal(tokens.at(-1), 'pk_new')
+      const removed = await restarted.request('account.remove', { profileId: 'legacy' })
+      assert.equal(removed.activeId, second.id)
+      await assert.rejects(() => restarted.request('clickup.teams', { profileId: 'legacy' }), /não está disponível/)
+      assert.deepEqual(await restarted.request('account.remove', { profileId: second.id }),
+        { profiles: [], activeId: null, secure: true })
+      assert.deepEqual(host.data().secrets, {})
+      assert.deepEqual(await restarted.request('account.get'), { profiles: [], activeId: null, secure: true })
+    } finally {
+      await restarted.deactivate()
+    }
   } finally {
     globalThis.fetch = originalFetch
-    await second.deactivate()
+    await mounted.deactivate()
   }
 })
 

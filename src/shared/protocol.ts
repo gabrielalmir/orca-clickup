@@ -1,3 +1,6 @@
+export type Profile = { id: string; name: string }
+export type AccountState = { profiles: Profile[]; activeId: string | null; secure: boolean }
+type ProfileRef = { profileId: string }
 export type Location = { id: string; name: string }
 export type Folder = Location & { parentId: string | null }
 export type Status = { name: string; color: string }
@@ -35,18 +38,21 @@ export type Action =
 
 declare module 'orca' {
   interface PluginRequests {
-    'account.get': { output: { configured: boolean; secure: boolean } }
-    'account.connect': { input: { token: string }; output: Location[] }
-    'account.disconnect': { output: null }
-    'clickup.teams': { output: Location[] }
-    'clickup.spaces': { input: { teamId: string }; output: Location[] }
-    'clickup.space': { input: { spaceId: string }; output: { folders: Folder[]; lists: Location[] } }
-    'clickup.lists': { input: { folderId: string }; output: Location[] }
-    'clickup.tasks': { input: { listId: string; page: number }; output: TaskPage }
-    'clickup.membership': { input: { listId: string; page: number }; output: { ids: string[]; next: number | null } }
-    'clickup.detail': { input: TaskRef; output: TaskDetail }
-    'clickup.comments': { input: TaskRef & { cursor: Cursor | null }; output: { comments: Comment[]; next: Cursor | null } }
-    'clickup.status': { input: TaskRef & { status: string }; output: Status }
+    'account.get': { output: AccountState }
+    'account.add': { input: { name: string; token: string }; output: { account: AccountState; teams: Location[] } }
+    'account.select': { input: ProfileRef; output: AccountState }
+    'account.rename': { input: ProfileRef & { name: string }; output: AccountState }
+    'account.replace': { input: ProfileRef & { token: string }; output: Location[] }
+    'account.remove': { input: ProfileRef; output: AccountState }
+    'clickup.teams': { input: ProfileRef; output: Location[] }
+    'clickup.spaces': { input: ProfileRef & { teamId: string }; output: Location[] }
+    'clickup.space': { input: ProfileRef & { spaceId: string }; output: { folders: Folder[]; lists: Location[] } }
+    'clickup.lists': { input: ProfileRef & { folderId: string }; output: Location[] }
+    'clickup.tasks': { input: ProfileRef & { listId: string; page: number }; output: TaskPage }
+    'clickup.membership': { input: ProfileRef & { listId: string; page: number }; output: { ids: string[]; next: number | null } }
+    'clickup.detail': { input: ProfileRef & TaskRef; output: TaskDetail }
+    'clickup.comments': { input: ProfileRef & TaskRef & { cursor: Cursor | null }; output: { comments: Comment[]; next: Cursor | null } }
+    'clickup.status': { input: ProfileRef & TaskRef & { status: string }; output: Status }
     'orca.destinations': { input: TaskRef; output: {
       projects: Project[]
       current: Destination | null

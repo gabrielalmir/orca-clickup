@@ -42,7 +42,7 @@ export default function Panel() {
   return (
     <Stack gap="sm">
       <Connection />
-      {read(account)?.configured && !read(editingAccount) && <>
+      {read(account)?.activeId && !read(editingAccount) && !read(lanes).account?.busy && <>
         <Browser mode="browse" />
         <TaskList />
       </>}
